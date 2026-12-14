@@ -62,15 +62,13 @@ legacy_names(
   [
     %w[opt deeta::get_or],
     %w[refusal kyohi::refusal],
-    %w[refusal_kind kyohi::kind],
-    %w[refusal_why kyohi::why]
   ]
 )
 
 # ── refusals ─────────────────────────────────────────────────────────
 
 def refusal_kinds(result)
-  map((r) -> kyohi::kind(r), result[:refusals])
+  map((r) -> first(r), result[:refusals])
 end
 
 @doc """
@@ -959,8 +957,8 @@ test "an ODE that blows up is refused, not answered"
   rescue e
     e
   end
-  assert blown.kind == kyohi::kind(first(r[:refusals]))
-  assert blown.message == join(map(kyohi::why, r[:refusals]), "; ")
+  assert blown.kind == first(first(r[:refusals]))
+  assert blown.message == join(map(second, r[:refusals]), "; ")
   rk = rk4(blowup, 0.0, [1.0], 0.1, 30)
   assert refusal_kinds(rk) == [:kinji_diverged]
 end
@@ -1044,9 +1042,9 @@ test "interpolation: at nodes, between them, and refused outside"
   end
   assert outside.kind == :kinji_out_of_range
   assert outside.message ==
-    join(map(kyohi::why, interp_refusals(xs, ys, 25)), "; ")
-  assert kyohi::kind(first(interp_refusals(xs, ys, -1))) == :kinji_out_of_range
-  assert kyohi::kind(first(interp_refusals([0, 0, 1], ys, 0))) == :kinji_data
+    join(map(second, interp_refusals(xs, ys, 25)), "; ")
+  assert first(first(interp_refusals(xs, ys, -1))) == :kinji_out_of_range
+  assert first(first(interp_refusals([0, 0, 1], ys, 0))) == :kinji_data
   assert near(interp_clamped(xs, ys, 25), 130) == true
 end
 
