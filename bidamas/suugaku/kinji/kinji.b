@@ -109,10 +109,6 @@ end
 # ── ODEs ─────────────────────────────────────────────────────────────
 # f(t, y) returns dy/dt as a list the size of y. A sample is [t, y].
 
-def sample_t(s)
-  first(s)
-end
-
 def sample_y(s)
   s[1]
 end
@@ -378,11 +374,11 @@ end
 state_at: The state at time t, linearly interpolated between samples.
 """
 def state_at(samples, t)
-  ts = map(sample_t, samples)
+  ts = map(first, samples)
   i = segment(ts, t)
   a = samples[i]
   b = samples[i + 1]
-  w = (t - sample_t(a)) / (sample_t(b) - sample_t(a))
+  w = (t - first(a)) / (first(b) - first(a))
   vadd(sample_y(a), scale(w, vsub(sample_y(b), sample_y(a))))
 end
 
@@ -626,10 +622,6 @@ def nm_vertex(x, fx)
   [x, fx]
 end
 
-def nm_x(v)
-  first(v)
-end
-
 def nm_f(v)
   v[1]
 end
@@ -647,7 +639,7 @@ def nelder_mead(f, x0, step, opts)
   )
   best = first(fin[:simplex])
   {
-    x: nm_x(best),
+    x: first(best),
     fx: nm_f(best),
     iterations: fin[:n],
     refusals: iter_refusals(fin[:done], max_iter)
@@ -664,7 +656,7 @@ def nm_converged?(simplex, ftol, xtol)
     fn(acc, v)
       acc and
         abs(nm_f(v) - nm_f(best)) <= ftol and
-        vdistance(nm_x(v), nm_x(best)) <= xtol
+        vdistance(first(v), first(best)) <= xtol
     end,
     true,
     rest(simplex)
@@ -694,9 +686,9 @@ def nm_move(f, simplex)
   keep = all_but_last(simplex)
   centroid = scale(
     1.0 / (n - 1),
-    reduce((acc, v) -> vadd(acc, nm_x(v)), scale(0.0, nm_x(worst)), keep)
+    reduce((acc, v) -> vadd(acc, first(v)), scale(0.0, first(worst)), keep)
   )
-  xr = vadd(centroid, vsub(centroid, nm_x(worst)))
+  xr = vadd(centroid, vsub(centroid, first(worst)))
   fr = f(xr)
   fbest = nm_f(first(simplex))
   fsecond = nm_f(last(keep))
@@ -711,7 +703,7 @@ def nm_move(f, simplex)
   elsif fr < fsecond
     push(keep, nm_vertex(xr, fr))
   else
-    xc = vadd(centroid, scale(0.5, vsub(nm_x(worst), centroid)))
+    xc = vadd(centroid, scale(0.5, vsub(first(worst), centroid)))
     fc = f(xc)
     if fc < nm_f(worst)
       push(keep, nm_vertex(xc, fc))
@@ -722,10 +714,10 @@ def nm_move(f, simplex)
 end
 
 def nm_shrink(f, simplex)
-  best = nm_x(first(simplex))
+  best = first(first(simplex))
   concat_lists(
     [first(simplex)],
-    map((v) -> nm_shrunk(f, best, nm_x(v)), rest(simplex))
+    map((v) -> nm_shrunk(f, best, first(v)), rest(simplex))
   )
 end
 
