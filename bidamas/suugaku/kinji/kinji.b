@@ -110,7 +110,7 @@ end
 # f(t, y) returns dy/dt as a list the size of y. A sample is [t, y].
 
 def sample_t(s)
-  s[0]
+  first(s)
 end
 
 def sample_y(s)
@@ -627,7 +627,7 @@ def nm_vertex(x, fx)
 end
 
 def nm_x(v)
-  v[0]
+  first(v)
 end
 
 def nm_f(v)
