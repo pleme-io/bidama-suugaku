@@ -109,10 +109,6 @@ end
 # ── ODEs ─────────────────────────────────────────────────────────────
 # f(t, y) returns dy/dt as a list the size of y. A sample is [t, y].
 
-def sample_y(s)
-  s[1]
-end
-
 @doc """
 rk4_step: One classical Runge–Kutta step of size h.
 """
@@ -367,7 +363,7 @@ end
 final: The last sample's state.
 """
 def final(result)
-  sample_y(last(value(result, :samples)))
+  second(last(value(result, :samples)))
 end
 
 @doc """
@@ -379,7 +375,7 @@ def state_at(samples, t)
   a = samples[i]
   b = samples[i + 1]
   w = (t - first(a)) / (first(b) - first(a))
-  vadd(sample_y(a), scale(w, vsub(sample_y(b), sample_y(a))))
+  vadd(second(a), scale(w, vsub(second(b), second(a))))
 end
 
 # ── roots ────────────────────────────────────────────────────────────
@@ -622,10 +618,6 @@ def nm_vertex(x, fx)
   [x, fx]
 end
 
-def nm_f(v)
-  v[1]
-end
-
 def nelder_mead(f, x0, step, opts)
   ftol = get_or(opts, :ftol, 1.0e-9)
   xtol = get_or(opts, :xtol, 1.0e-9)
@@ -640,14 +632,14 @@ def nelder_mead(f, x0, step, opts)
   best = first(fin[:simplex])
   {
     x: first(best),
-    fx: nm_f(best),
+    fx: second(best),
     iterations: fin[:n],
     refusals: iter_refusals(fin[:done], max_iter)
   }
 end
 
 def nm_sort(simplex)
-  sort_stable_by(nm_f, simplex)
+  sort_stable_by(second, simplex)
 end
 
 def nm_converged?(simplex, ftol, xtol)
@@ -655,7 +647,7 @@ def nm_converged?(simplex, ftol, xtol)
   reduce(
     fn(acc, v)
       acc and
-        abs(nm_f(v) - nm_f(best)) <= ftol and
+        abs(second(v) - second(best)) <= ftol and
         vdistance(first(v), first(best)) <= xtol
     end,
     true,
@@ -690,8 +682,8 @@ def nm_move(f, simplex)
   )
   xr = vadd(centroid, vsub(centroid, first(worst)))
   fr = f(xr)
-  fbest = nm_f(first(simplex))
-  fsecond = nm_f(last(keep))
+  fbest = second(first(simplex))
+  fsecond = second(last(keep))
   if fr < fbest
     xe = vadd(centroid, scale(2.0, vsub(xr, centroid)))
     fe = f(xe)
@@ -705,7 +697,7 @@ def nm_move(f, simplex)
   else
     xc = vadd(centroid, scale(0.5, vsub(first(worst), centroid)))
     fc = f(xc)
-    if fc < nm_f(worst)
+    if fc < second(worst)
       push(keep, nm_vertex(xc, fc))
     else
       nm_shrink(f, simplex)
@@ -932,7 +924,7 @@ test "decay matches exp(-t), by fixed and adaptive steps"
   # Independently checkable: y' = -y from y(0) = 1 is exp(-t).
   rk = rk4(decay, 0.0, [1.0], 0.01, 100)
   assert size(value(rk, :samples)) == 101
-  assert near_within(sample_y(last(rk[:samples]))[0], exp(-1.0), 0.0000001) ==
+  assert near_within(second(last(rk[:samples]))[0], exp(-1.0), 0.0000001) ==
     true
   dp = ode(decay, 0.0, [1.0], 1.0, {rtol: 1.0e-9, atol: 1.0e-12})
   assert near_within(final(dp)[0], exp(-1.0), 1.0e-8) == true
