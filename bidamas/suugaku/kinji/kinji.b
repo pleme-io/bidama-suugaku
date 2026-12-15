@@ -57,13 +57,7 @@ use(
 
 legacy_names("0.1.1", "kj")
 
-legacy_names(
-  "0.1.2",
-  [
-    %w[opt deeta::get_or],
-    %w[refusal kyohi::refusal],
-  ]
-)
+legacy_names("0.1.2", [%w[opt deeta::get_or], %w[refusal kyohi::refusal]])
 
 # ── refusals ─────────────────────────────────────────────────────────
 
@@ -1041,8 +1035,7 @@ test "interpolation: at nodes, between them, and refused outside"
     e
   end
   assert outside.kind == :kinji_out_of_range
-  assert outside.message ==
-    join(map(second, interp_refusals(xs, ys, 25)), "; ")
+  assert outside.message == join(map(second, interp_refusals(xs, ys, 25)), "; ")
   assert first(first(interp_refusals(xs, ys, -1))) == :kinji_out_of_range
   assert first(first(interp_refusals([0, 0, 1], ys, 0))) == :kinji_data
   assert near(interp_clamped(xs, ys, 25), 130) == true
