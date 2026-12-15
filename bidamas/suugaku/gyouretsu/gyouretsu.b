@@ -13,18 +13,7 @@ use("kazu", %i[abs clamp even min near near_within pow sum])
 
 use(
   "retsu",
-  %i[
-    concat_lists
-    first
-    grid
-    indexes
-    is_empty
-    push
-    remove_at
-    size
-    update_at
-    zip_with
-  ]
+  %i[concat_lists first grid indexes is_empty push remove_at size update_at zip]
 )
 
 @doc """
@@ -46,11 +35,11 @@ def scale(k, v)
 end
 
 def vadd(a, b)
-  zip_with((x, y) -> x + y, a, b)
+  map(sum, zip(a, b))
 end
 
 def vsub(a, b)
-  zip_with((x, y) -> x - y, a, b)
+  vadd(a, scale(-1, b))
 end
 
 def magnitude(v)
