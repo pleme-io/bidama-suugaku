@@ -631,6 +631,107 @@ def five_number_summary(xs)
   end
 end
 
+@doc """
+rank_sum_row: the chance of each rank-sum count, from 0 up, when m values and n values come from one source: how many pairs have the second below the first. Each row is built from its two neighbours by adding, so no digit is lost.
+
+    rank_sum_row(1, 1) #=> [0.5, 0.5]
+"""
+def rank_sum_row(m, n)
+  last(
+    reduce(
+      fn(above, i)
+        reduce(
+          fn(row, j)
+            up = append(retsu::repeat(0.0, j), above[j])
+            left = append(last(row), retsu::repeat(0.0, i))
+            cons_last(
+              row,
+              zip_with((a, b) -> (a * i + b * j) / (i + j), up, left)
+            )
+          end,
+          [[1.0]],
+          range(1, n + 1)
+        )
+      end,
+      map((_) -> [1.0], range(0, n + 1)),
+      range(1, m + 1)
+    )
+  )
+end
+
+def cons_last(xs, x)
+  append(xs, [x])
+end
+
+@doc """
+ranks_out: how many of the sorted pairs to leave off each end, so that both ends together leave the truth out no more often than `doubt`; 0 when there are too few values to say anything that surely.
+
+    ranks_out(3, 3, 0.01) #=> 0
+    ranks_out(5, 5, 0.01) #=> 1
+"""
+def ranks_out(m, n, doubt)
+  size(filter((p) -> p <= doubt / 2, cumulative_sum(rank_sum_row(m, n))))
+end
+
+@doc """
+ratio_interval: the range the true ratio of `after` to `before` lies in, [low, high], wrong no more often than `doubt`, or nil when there are too few values. It ranks every pair's ratio, so it assumes no shape and one slow run moves it little. Every value is above 0.
+
+    ratio_interval([10, 10, 10, 10, 10], [5, 5, 5, 5, 5], 0.01) #=> [0.5, 0.5]
+    ratio_interval([10, 10], [5, 5], 0.01) #=> nil
+"""
+def ratio_interval(before, after, doubt)
+  out = ranks_out(size(before), size(after), doubt)
+  if out > 0
+    ratios = sort(retsu::flat_map(after, (a) -> map((b) -> a / b, before)))
+    [ratios[out - 1], ratios[size(ratios) - out]]
+  end
+end
+
+@doc """
+run_verdict: what two sets of run times show: :faster, :slower, :same or :unknown, with the interval and the reason. A change counts only when the whole interval is past `least` (0.01, one part in a hundred), and :same only when the whole interval is inside it, so noise answers :unknown and never a win. `doubt` (0.01) is how often it may be wrong. Take the runs in turn, one of each, so a machine that slows down slows both.
+
+    run_verdict([10, 10, 10, 10, 10], [5, 5, 5, 5, 5], {})[:verdict] #=> :faster
+    run_verdict([10, 10], [5, 5], {})[:verdict] #=> :unknown
+"""
+def run_verdict(before, after, opts)
+  told = {least: 0.01, doubt: 0.01, **opts}
+  least = told[:least]
+  found = ratio_interval(before, after, told[:doubt])
+  if found.nil?
+    {
+      verdict: :unknown,
+      interval: nil,
+      why: "#{size(before)} and #{size(after)} runs are too few to be this sure"
+    }
+  else
+    low = found[0]
+    high = found[1]
+    verdict = if high <= 1 - least
+      :faster
+    elsif low >= 1 + least
+      :slower
+    elsif low > 1 - least and high < 1 + least
+      :same
+    else
+      :unknown
+    end
+    {verdict:, interval: found, why: verdict_reason(verdict, low, high)}
+  end
+end
+
+def verdict_reason(verdict, low, high)
+  seen = "after takes #{percent_of(low)} to #{percent_of(high)} of before"
+  if verdict == :unknown
+    "#{seen}, too wide to call: take more runs, or quieter ones"
+  else
+    seen
+  end
+end
+
+def percent_of(x)
+  "#{round(x * 1000) / 10} %"
+end
+
 test "mean does NOT truncate"
   # The whole reason this package divides the way it does.
   assert mean([1, 2]) == 1.5
@@ -1011,4 +1112,58 @@ test "mean_or_zero and median_or_zero answer 0 for no data"
   assert median_or_zero([]) == 0
   assert mean_or_zero([1, 2, 6]) == 3
   assert median_or_zero([1, 2, 6]) == 2
+end
+
+def noisy(seed, n, centre, width)
+  draws = iterate(
+    (s) -> (s * 48271 + 11) % 2_147_483_647,
+    seed * 7919 + 13,
+    n + 3
+  )
+  map((d) -> centre * (1 + width * (d % 100_000) / 100_000), drop(3, draws))
+end
+
+test "the rank-sum chances are the counts by hand"
+  assert rank_sum_row(2, 2) == map((c) -> c / 6, [1, 1, 2, 1, 1])
+  assert near(sum(rank_sum_row(7, 9)), 1)
+  assert size(rank_sum_row(7, 9)) == 64
+end
+
+test "two runs of the same program are not called a win"
+  verdicts = map(
+    fn(s)
+      get(
+        run_verdict(
+          noisy(s, 10, 100, 0.2),
+          noisy(s + 5000, 10, 100, 0.2),
+          {least: 0}
+        ),
+        :verdict
+      )
+    end,
+    range(1, 1001)
+  )
+  wrong = filter((v) -> member?(v, %i[faster slower]), verdicts)
+  assert size(wrong) <= 15
+end
+
+test "a real change is found, each way, and a small one is not oversold"
+  slow = noisy(3, 12, 100, 0.05)
+  quick = noisy(4, 12, 80, 0.05)
+  assert run_verdict(slow, quick, {})[:verdict] == :faster
+  assert run_verdict(quick, slow, {})[:verdict] == :slower
+  assert run_verdict(slow, quick, {least: 0.5})[:verdict] == :same
+  assert run_verdict(slow, quick, {least: 0.2})[:verdict] == :unknown
+end
+
+test "one very slow run does not make or break a verdict"
+  steady = noisy(5, 12, 100, 0.02)
+  hit = append(drop(1, noisy(6, 12, 80, 0.02)), [9000])
+  assert run_verdict(steady, hit, {})[:verdict] == :faster
+end
+
+test "too few runs, or none, answer unknown and say why"
+  assert run_verdict([], [], {})[:verdict] == :unknown
+  assert run_verdict([1, 1, 1], [9, 9, 9], {})[:why] ==
+    "3 and 3 runs are too few to be this sure"
 end
