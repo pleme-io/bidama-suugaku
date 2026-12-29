@@ -1167,3 +1167,9 @@ test "too few runs, or none, answer unknown and say why"
   assert run_verdict([1, 1, 1], [9, 9, 9], {})[:why] ==
     "3 and 3 runs are too few to be this sure"
 end
+
+test "the interval leaves off as many pairs at each end as the doubt allows"
+  six = [1, 2, 3, 4, 5, 6]
+  assert ranks_out(6, 6, 0.01) == 3
+  assert ratio_interval(six, six, 0.01) == [0.25, 4]
+end
