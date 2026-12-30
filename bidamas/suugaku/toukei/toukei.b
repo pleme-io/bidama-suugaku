@@ -1131,6 +1131,8 @@ end
 
 @doc """
 noisy: `n` run times from `centre` up, each at most the part `width` above it, and the same for the same seed.
+
+    noisy(1, 2, 10, 0) #=> [10, 10]
 """
 def noisy(seed, n, centre, width)
   draws = iterate(
