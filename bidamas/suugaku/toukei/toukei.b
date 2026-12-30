@@ -10,7 +10,12 @@ truncates is worse than none, because every number it returns is plausible.
 
 use("junjo", [:sort])
 use("kazu", %i[abs min near pow sum])
-use("retsu", %i[contains first if_empty indexes is_empty last size zip_with])
+
+use(
+  "retsu",
+  %i[contains first if_empty indexes is_empty last push size zip_with]
+)
+
 use("shuugou", [:unique])
 
 legacy_names("0.1.1", [%w[total kazu::sum]])
@@ -644,10 +649,7 @@ def rank_sum_row(m, n)
           fn(row, j)
             up = append(retsu::repeat(0.0, j), above[j])
             left = append(last(row), retsu::repeat(0.0, i))
-            cons_last(
-              row,
-              zip_with((a, b) -> (a * i + b * j) / (i + j), up, left)
-            )
+            push(row, zip_with((a, b) -> (a * i + b * j) / (i + j), up, left))
           end,
           [[1.0]],
           range(1, n + 1)
@@ -657,10 +659,6 @@ def rank_sum_row(m, n)
       range(1, m + 1)
     )
   )
-end
-
-def cons_last(xs, x)
-  append(xs, [x])
 end
 
 @doc """
@@ -719,6 +717,11 @@ def run_verdict(before, after, opts)
   end
 end
 
+@doc """
+verdict_reason: the sentence that goes with a verdict: the part of the first time that the second takes, low to high, and what to do when it is too wide to call.
+
+    verdict_reason(:faster, 0.4, 0.5) #=> "after takes 40 % to 50 % of before"
+"""
 def verdict_reason(verdict, low, high)
   seen = "after takes #{percent_of(low)} to #{percent_of(high)} of before"
   if verdict == :unknown
@@ -728,8 +731,20 @@ def verdict_reason(verdict, low, high)
   end
 end
 
+@doc """
+percent_of: a part of one as a percentage to one decimal place.
+
+    percent_of(0.5) #=> "50 %"
+"""
 def percent_of(x)
   "#{round(x * 1000) / 10} %"
+end
+
+test "a verdict says its interval in percent, and asks for more runs only when it cannot tell"
+  assert percent_of(0.1234) == "12.3 %"
+  assert ends_with?(verdict_reason(:same, 0.99, 1.0), "of before")
+  assert verdict_reason(:unknown, 0.5, 1.5) ==
+    "after takes 50 % to 150 % of before, too wide to call: take more runs, or quieter ones"
 end
 
 test "mean does NOT truncate"
@@ -1114,6 +1129,9 @@ test "mean_or_zero and median_or_zero answer 0 for no data"
   assert median_or_zero([1, 2, 6]) == 2
 end
 
+@doc """
+noisy: `n` run times from `centre` up, each at most the part `width` above it, and the same for the same seed.
+"""
 def noisy(seed, n, centre, width)
   draws = iterate(
     (s) -> (s * 48271 + 11) % 2_147_483_647,
